@@ -28,7 +28,8 @@ var ErrPathDenied = errors.New("path denied")
 // for a local FS where every op completes in microseconds; the parameter
 // is here so a swap to a network-backed Storage doesn't churn callers.
 type Local struct {
-	root string
+	root   string
+	ignore *ignoreSet
 }
 
 // NewLocal creates a local storage rooted at the given directory.
@@ -47,7 +48,7 @@ func NewLocal(root string) (*Local, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve root symlinks: %w", err)
 	}
-	return &Local{root: resolved}, nil
+	return &Local{root: resolved, ignore: loadIgnoreSet(resolved)}, nil
 }
 
 // hidden returns true for internal dirs that should not be exposed via the
@@ -326,7 +327,7 @@ func (l *Local) List(_ context.Context, path string) ([]Entry, error) {
 
 	result := make([]Entry, 0, len(entries))
 	for _, e := range entries {
-		if hidden(e.Name()) {
+		if hidden(e.Name()) || l.ignore.match(e.Name()) {
 			continue
 		}
 		info, err := e.Info()
